@@ -11,25 +11,23 @@ spec:
     targetRevision: 34.3.0
     helm:
       valuesObject:
+        deployment:
+          kind: DaemonSet
         service:
-          type: NodePort
+          type: ClusterIP
         ports:
           web:
-            nodePort: 30082
+            hostPort: 80
             redirections:
               entryPoint: {}
           websecure:
-            nodePort: 30443
-          traefik:
-            nodePort: 30900
-            expose:
-              default: true
+            hostPort: 443
         ingressRoute:
           dashboard:
             enabled: true
             matchRule: PathPrefix(`/dashboard`) || PathPrefix(`/api`)
             entryPoints:
-              - traefik
+              - web
         providers:
           kubernetesCRD:
             enabled: true
