@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: ci-demo-app
-          image: ericsonnascimento/k8s-ci-demo-app:latest
+          image: ericsonnascimento/k8s-ci-demo-app:sha-477a00f
           ports:
             - containerPort: 8000
           readinessProbe:
