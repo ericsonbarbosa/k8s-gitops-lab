@@ -1,0 +1,26 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-ci-demo
+  namespace: default
+spec:
+  stripPrefix:
+    prefixes:
+      - /app
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: ci-demo-route
+  namespace: default
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/app`)
+      kind: Rule
+      middlewares:
+        - name: strip-ci-demo
+      services:
+        - name: ci-demo-app-svc
+          port: 80

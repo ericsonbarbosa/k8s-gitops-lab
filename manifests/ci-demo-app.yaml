@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ci-demo-app
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ci-demo-app
+  template:
+    metadata:
+      labels:
+        app: ci-demo-app
+    spec:
+      containers:
+        - name: ci-demo-app
+          image: ericsonnascimento/k8s-ci-demo-app:latest
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ci-demo-app-svc
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: ci-demo-app
+  ports:
+    - port: 80
+      targetPort: 8000
