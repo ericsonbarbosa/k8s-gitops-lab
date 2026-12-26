@@ -1,0 +1,73 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-acessibilidade-slash
+  namespace: default
+spec:
+  redirectRegex:
+    regex: "^(https?://[^/]+/app)$"
+    replacement: "${1}/"
+    permanent: false
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-acessibilidade
+  namespace: default
+spec:
+  stripPrefix:
+    prefixes:
+      - /app
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: acessibilidade-route
+  namespace: default
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Path(`/app`)
+      kind: Rule
+      priority: 100
+      middlewares:
+        - name: redirect-acessibilidade-slash
+      services:
+        - name: acessibilidade-app-svc
+          port: 80
+    - match: PathPrefix(`/app`)
+      kind: Rule
+      priority: 50
+      middlewares:
+        - name: strip-acessibilidade
+      services:
+        - name: acessibilidade-app-svc
+          port: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: acessibilidade-route-tls
+  namespace: default
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Path(`/app`)
+      kind: Rule
+      priority: 100
+      middlewares:
+        - name: redirect-acessibilidade-slash
+      services:
+        - name: acessibilidade-app-svc
+          port: 80
+    - match: PathPrefix(`/app`)
+      kind: Rule
+      priority: 50
+      middlewares:
+        - name: strip-acessibilidade
+      services:
+        - name: acessibilidade-app-svc
+          port: 80
+  tls: {}

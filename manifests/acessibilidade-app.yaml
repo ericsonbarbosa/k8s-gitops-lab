@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: acessibilidade-app
+  namespace: default
+  labels:
+    app: acessibilidade-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: acessibilidade-app
+  template:
+    metadata:
+      labels:
+        app: acessibilidade-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+      containers:
+        - name: acessibilidade-app
+          image: ericsonnascimento/projeto-acessibilidade:latest
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 150m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: acessibilidade-app-svc
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: acessibilidade-app
+  ports:
+    - port: 80
+      targetPort: 8080
