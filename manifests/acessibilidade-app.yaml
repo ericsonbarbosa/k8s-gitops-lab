@@ -17,34 +17,53 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
-        runAsUser: 101
-        runAsGroup: 101
+        runAsUser: 10001
+        runAsGroup: 10001
       containers:
         - name: acessibilidade-app
           image: ericsonnascimento/projeto-acessibilidade:sha-aa19105
           ports:
-            - containerPort: 8080
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: DATABASE_URL
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: JWT_SECRET_KEY
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: GOOGLE_CLIENT_ID
+                  optional: true
+            - name: TRIAL_DAYS
+              value: "10"
           securityContext:
             allowPrivilegeEscalation: false
           readinessProbe:
             httpGet:
               path: /healthz
-              port: 8080
-            initialDelaySeconds: 3
+              port: 8000
+            initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /healthz
-              port: 8080
-            initialDelaySeconds: 5
+              port: 8000
+            initialDelaySeconds: 12
             periodSeconds: 20
           resources:
             requests:
-              cpu: 25m
-              memory: 32Mi
+              cpu: 50m
+              memory: 96Mi
             limits:
-              cpu: 150m
-              memory: 128Mi
+              cpu: 300m
+              memory: 256Mi
 ---
 apiVersion: v1
 kind: Service
@@ -57,4 +76,4 @@ spec:
     app: acessibilidade-app
   ports:
     - port: 80
-      targetPort: 8080
+      targetPort: 8000

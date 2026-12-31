@@ -1,37 +1,12 @@
 # k8s-gitops-lab
 
-Repositório **GitOps** central do laboratório Kubernetes, responsável por declarar o estado desejado das aplicações e do Ingress no cluster (`k8s-lab`) utilizando o **Argo CD** no padrão *App of Apps*.
+Repositório **GitOps** central do laboratório Kubernetes, responsável por declarar o estado desejado das aplicações, banco de dados PostgreSQL e Ingress no cluster (`k8s-lab`) utilizando o **Argo CD** no padrão *App of Apps*.
 
 ## Arquitetura do Laboratório
 
-O ambiente completo é dividido em três partes integradas:
-
-1. **`k8s-lab` (Infraestrutura):** VMs locais (`master-1` `172.89.0.11`, `worker-1` `172.89.0.21` e `worker-2` `172.89.0.22`) provisionadas com Vagrant + libvirt/KVM, Kubernetes (`kubeadm` v1.33) e Flannel CNI.
-2. **`projeto_acessibilidade` (Aplicação Web CAA + CI):** Aplicação web responsiva **VozAtiva — Comunicação Assistiva** (desktop, tablet e celular) com pipeline CI/CD no GitHub Actions ([`.github/workflows/ci.yml`](https://github.com/ericsonbarbosa/projeto_acessibilidade/blob/main/.github/workflows/ci.yml)).
-3. **`k8s-gitops-lab` (Este repositório — CD / Estado Desejado):** Manifestos Kubernetes e `Application` do Argo CD sincronizados automaticamente com o cluster.
-
-## Fluxo CI/CD de Ponta a Ponta
-
-```mermaid
-flowchart LR
-    A["Push na main (projeto_acessibilidade)"] --> B["CI Checks: TruffleHog, ESLint, Node Tests, Hadolint"]
-    B --> C["Build Nginx Unprivileged + Trivy Scan + Push Docker Hub (sha-commit / latest)"]
-    C --> D["Job update-gitops atualiza manifests/acessibilidade-app.yaml"]
-    D --> E["Argo CD detecta commit em k8s-gitops-lab (main)"]
-    E --> F["Deploy automático no cluster k8s-lab"]
-```
-
-1. **Validações (PR e Push na `main` de `projeto_acessibilidade`):**
-   - `commit-lint` *(apenas em PR)*: valida padrão semântico (Conventional Commits).
-   - `secret-scan`: varredura de segredos com **TruffleHog**.
-   - `code-quality`: lint (**ESLint**) e testes unitários e de acessibilidade (`node --test`).
-   - `docker-lint`: validação do `Dockerfile` com **Hadolint**.
-2. **Build & Push (apenas em Push na `main`):**
-   - Gera a tag imutável `sha-<7-caracteres>`, faz o build da imagem Nginx não-root (`UID 101`), executa scan de CVEs com **Trivy** (`CRITICAL,HIGH` no log) e envia para o Docker Hub.
-3. **Atualização GitOps (`update-gitops`):**
-   - O workflow faz checkout deste repositório (`k8s-gitops-lab`) usando `GITOPS_REPO_TOKEN`, atualiza o campo `image:` em `manifests/acessibilidade-app.yaml` e realiza `git commit` + `git push`.
-4. **Sync no Cluster (Argo CD):**
-   - A `Application` raiz (`k8s-gitops-lab`) monitora `manifests/` com `prune: true` e `selfHeal: true`, removendo recursos antigos e aplicando a nova versão automaticamente no cluster.
+1. **`k8s-lab` (Infraestrutura):** VMs locais (`master-1` `172.89.0.11`, `worker-1` `172.89.0.21` e `worker-2` `172.89.0.22`) com Kubernetes v1.33 + Flannel.
+2. **`projeto_acessibilidade` (Monorepo Frontend + Backend API + CI):** Plataforma SaaS **VozAtiva — Comunicação Assistiva** (FastAPI + PostgreSQL + Auth + Trial 10 dias + OAuth Google + TTS Neural + Frontend PWA minificado com `esbuild`).
+3. **`k8s-gitops-lab` (Este repositório — CD / Estado Desejado):** Manifestos Kubernetes sincronizados pelo Argo CD.
 
 ## Estrutura do Repositório
 
@@ -41,29 +16,36 @@ flowchart LR
 │   └── root-app.yaml                      # Application raiz do Argo CD (aponta para manifests/)
 └── manifests/
     ├── traefik-app.yaml                   # Helm chart do Traefik (DaemonSet com hostPort 80/443)
-    ├── argocd-config.yaml                 # ConfigMap argocd-cmd-params-cm (server.insecure e rootpath /argocd)
+    ├── argocd-config.yaml                 # ConfigMap argocd-cmd-params-cm
     ├── argocd-ingressroute.yaml           # IngressRoute HTTPS (websecure) para /argocd
-    ├── acessibilidade-app.yaml            # Deployment (2 réplicas, Nginx UID 101) e Service de VozAtiva
+    ├── postgres.yaml                      # PostgreSQL 16 (PV/PVC persistente no worker-1 + Service)
+    ├── acessibilidade-app.yaml            # Deployment (FastAPI + SPA minificada, UID 10001) e Service
     ├── acessibilidade-ingressroute.yaml   # Redirect /app -> /app/, StripPrefix e IngressRoutes HTTP/HTTPS
-    ├── nginx-demo.yaml                    # Deployment (2 réplicas) e Service ClusterIP do nginx-demo
-    └── nginx-ingressroute.yaml            # Middleware strip-nginx e IngressRoute HTTP para /nginx
+    ├── nginx-demo.yaml                    # Deployment e Service ClusterIP do nginx-demo
+    └── nginx-ingressroute.yaml            # IngressRoute HTTP para /nginx
 ```
 
-## Rotas Expostas (Traefik)
+## Secret Criptográfico no Cluster (Fora do Git)
 
-O Traefik roda como `DaemonSet` nos workers utilizando `hostPort` `80` (`web`) e `443` (`websecure`):
-
-| Path | EntryPoint | Destino | Observação |
-| --- | --- | --- | --- |
-| `/app/` | `web` (HTTP) e `websecure` (HTTPS) | `acessibilidade-app-svc:80` | **VozAtiva — Comunicação Assistiva** (`/app` redireciona para `/app/`) |
-| `/argocd` | `websecure` (HTTPS) | `argocd-server:80` | `tls: {}` para permitir cookie `Secure` |
-| `/nginx` | `web` (HTTP) | `nginx-demo-svc:80` | Usa `StripPrefix` (`/nginx`) |
-| `/dashboard` e `/api` | `web` (HTTP) | Dashboard do Traefik | Habilitado via Helm `valuesObject` |
-
-## Bootstrap no Cluster
-
-Com o Argo CD instalado no namespace `argocd`, basta aplicar o manifesto raiz:
+Por segurança DevSecOps, senhas de banco e chaves JWT **não ficam versionadas no Git**. O secret `acessibilidade-secrets` fica criado diretamente no namespace `default` do cluster:
 
 ```bash
-kubectl apply -f bootstrap/root-app.yaml
+DB_PASS=$(openssl rand -hex 20)
+JWT_KEY=$(openssl rand -hex 32)
+kubectl create secret generic acessibilidade-secrets -n default \
+  --from-literal=POSTGRES_USER=vozativa \
+  --from-literal=POSTGRES_DB=vozativa \
+  --from-literal=POSTGRES_PASSWORD="${DB_PASS}" \
+  --from-literal=DATABASE_URL="postgresql+psycopg://vozativa:${DB_PASS}@acessibilidade-postgres-svc:5432/vozativa" \
+  --from-literal=JWT_SECRET_KEY="${JWT_KEY}" \
+  --from-literal=GOOGLE_CLIENT_ID=""
+```
+
+Para ativar o botão oficial de **OAuth Google**, basta atualizar a chave `GOOGLE_CLIENT_ID` com o Client ID Web criado no Google Cloud Console:
+
+```bash
+kubectl patch secret acessibilidade-secrets -n default \
+  --type='json' \
+  -p='[{"op":"replace","path":"/data/GOOGLE_CLIENT_ID","value":"'$(echo -n "SEU_CLIENT_ID.apps.googleusercontent.com" | base64 -w0)'"}]'
+kubectl rollout restart deployment/acessibilidade-app -n default
 ```
