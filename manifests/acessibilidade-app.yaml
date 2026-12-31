@@ -21,7 +21,7 @@ spec:
         runAsGroup: 10001
       containers:
         - name: acessibilidade-app
-          image: ericsonnascimento/projeto-acessibilidade:sha-ef2d6b8
+          image: ericsonnascimento/projeto-acessibilidade:sha-d7e9504
           ports:
             - containerPort: 8000
           env:
