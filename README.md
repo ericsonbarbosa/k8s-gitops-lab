@@ -19,6 +19,7 @@ Repositório **GitOps** central do laboratório Kubernetes, responsável por dec
     ├── argocd-config.yaml                 # ConfigMap argocd-cmd-params-cm
     ├── argocd-ingressroute.yaml           # IngressRoute HTTPS (websecure) para /argocd
     ├── postgres.yaml                      # PostgreSQL 16 (PV/PVC persistente no worker-1 + Service)
+    ├── mailpit.yaml                       # Servidor SMTP interno + Webmail de testes do lab (/mail/)
     ├── acessibilidade-app.yaml            # Deployment (FastAPI + SPA minificada, UID 10001) e Service
     ├── acessibilidade-ingressroute.yaml   # Redirect /app -> /app/, StripPrefix e IngressRoutes HTTP/HTTPS
     ├── nginx-demo.yaml                    # Deployment e Service ClusterIP do nginx-demo
@@ -38,8 +39,16 @@ kubectl create secret generic acessibilidade-secrets -n default \
   --from-literal=POSTGRES_PASSWORD="${DB_PASS}" \
   --from-literal=DATABASE_URL="postgresql+psycopg://vozativa:${DB_PASS}@acessibilidade-postgres-svc:5432/vozativa" \
   --from-literal=JWT_SECRET_KEY="${JWT_KEY}" \
-  --from-literal=GOOGLE_CLIENT_ID=""
+  --from-literal=GOOGLE_CLIENT_ID="" \
+  --from-literal=SMTP_HOST="acessibilidade-mailpit-svc" \
+  --from-literal=SMTP_PORT="1025" \
+  --from-literal=SMTP_USE_TLS="false" \
+  --from-literal=SMTP_FROM="no-reply@vozativa.local" \
+  --from-literal=SMTP_USER="" \
+  --from-literal=SMTP_PASSWORD=""
 ```
+
+> **Caixa de E-mail do Laboratório (`Mailpit`):** Por padrão no lab, os tokens de verificação de 3 minutos são entregues via SMTP interno no **Mailpit** e podem ser lidos em tempo real em **`http://172.89.0.21/mail/`**. Para enviar para caixas externas reais (ex.: Gmail com *Senha de App*), basta atualizar `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USE_TLS=true`, `SMTP_USER` e `SMTP_PASSWORD` no `acessibilidade-secrets`.
 
 Para ativar o botão oficial de **OAuth Google**, basta atualizar a chave `GOOGLE_CLIENT_ID` com o Client ID Web criado no Google Cloud Console:
 

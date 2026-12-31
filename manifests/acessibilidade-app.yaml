@@ -43,6 +43,44 @@ spec:
                   optional: true
             - name: TRIAL_DAYS
               value: "10"
+            - name: OTP_EXPIRE_SECONDS
+              value: "180"
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: SMTP_HOST
+                  optional: true
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: SMTP_PORT
+                  optional: true
+            - name: SMTP_USE_TLS
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: SMTP_USE_TLS
+                  optional: true
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: SMTP_USER
+                  optional: true
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: SMTP_PASSWORD
+                  optional: true
+            - name: SMTP_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: acessibilidade-secrets
+                  key: SMTP_FROM
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
           readinessProbe:

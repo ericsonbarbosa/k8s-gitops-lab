@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: acessibilidade-mailpit
+  namespace: default
+  labels:
+    app: acessibilidade-mailpit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: acessibilidade-mailpit
+  template:
+    metadata:
+      labels:
+        app: acessibilidade-mailpit
+    spec:
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.22.3
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: http
+              containerPort: 8025
+          env:
+            - name: MP_WEBROOT
+              value: "/mail"
+            - name: MP_MAX_MESSAGES
+              value: "200"
+          readinessProbe:
+            httpGet:
+              path: /mail/livez
+              port: 8025
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /mail/livez
+              port: 8025
+            initialDelaySeconds: 8
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 15m
+              memory: 24Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: acessibilidade-mailpit-svc
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: acessibilidade-mailpit
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: 1025
+    - name: http
+      port: 8025
+      targetPort: 8025
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: acessibilidade-mailpit-route
+  namespace: default
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/mail`)
+      kind: Rule
+      services:
+        - name: acessibilidade-mailpit-svc
+          port: 8025
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: acessibilidade-mailpit-route-tls
+  namespace: default
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: PathPrefix(`/mail`)
+      kind: Rule
+      services:
+        - name: acessibilidade-mailpit-svc
+          port: 8025
+  tls: {}
